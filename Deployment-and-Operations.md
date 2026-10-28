@@ -53,6 +53,22 @@ Configure certificate paths and HTTP-to-HTTPS redirection for your environment. 
 
 Admin/Host sessions use signed cookies and passwords are stored as bcrypt hashes. Guest access uses token links. Role checks protect recording downloads and exports.
 
+## Application origin and production mode
+
+`STUDIO_PRODUCTION` is enabled only when its value is exactly `1`.
+
+- **`STUDIO_PRODUCTION=0`:** The middleware does not require HTTPS/WSS. If `STUDIO_ALLOWED_ORIGINS` is set, it still rejects requests whose `Origin` header is not on that list. If the list is empty, it falls back to the request's scheme and `Host`, which allows same-origin requests and rejects a different browser origin when one is sent.
+- **`STUDIO_PRODUCTION=1`:** Every HTTP/WebSocket request must reach the app as HTTPS/WSS. A non-HTTPS request is rejected with `426`. A non-empty `STUDIO_ALLOWED_ORIGINS` is also mandatory; with an empty list, requests are denied (`503` after earlier checks, or `403` if an `Origin` already mismatches). Requests with an `Origin` outside the configured list are rejected with `403` (WebSockets are closed).
+
+Set `STUDIO_ALLOWED_ORIGINS` to the exact browser-facing origins, separated by commas, for example:
+
+```dotenv
+STUDIO_PRODUCTION=1
+STUDIO_ALLOWED_ORIGINS=https://podcast.example.org,https://studio.example.org:8443
+```
+
+An origin is only scheme, hostname and optional port: no path, and no trailing slash. Match the URL guests actually use, including a non-standard port. Do not add spaces around commas; the current parser compares entries literally. In mode `0`, a configured allowlist is still enforced; setting `0` does **not** turn off origin checking. This middleware guard complements authentication and HTTPS deployment; it does not replace them.
+
 ## Storage, retention and cleanup
 
 The Admin panel controls cleanup/retention settings for recordings and diagnostic data. Review the policy before enabling automatic deletion. Archived rooms are excluded from automatic deletion under the lifecycle rules described by the application. Keep independent backups if files must be retained longer than the configured period.
