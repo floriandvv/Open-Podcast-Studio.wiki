@@ -47,7 +47,7 @@ python server.py
 
 The default listener is port `8000`. Open `http://localhost:8000/` for a local setup. For a network deployment, put the app behind HTTPS and configure the reverse proxy for WebSockets; see \[\[Deployment and Operations\]\].
 
-Sign in with the configured initial credentials. If no initial password values were configured, the development default may be `CHANGEME!`; change it immediately and never expose an instance that still uses defaults.
+On a fresh data directory, each password variable independently falls back to `CHANGEME!` if it is not set. If both are unset, the Admin and Host passwords are therefore identical; login checks Admin first, so that password signs in as Admin. If you copy `example.env`, replace both sample values with different strong passwords **before the first startup**. The first startup hashes the passwords into `auth.json`; changing the environment variables later does not change existing credentials. Use the Admin panel to change passwords after initialization. Never expose an instance while a default or sample password is active.
 
 ## First setup checklist
 
