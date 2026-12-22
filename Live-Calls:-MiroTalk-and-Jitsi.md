@@ -12,21 +12,14 @@ Provider-specific variables are loaded from `.env` by Compose. After changing pr
 
 ## Off
 
-Select **Off** in Admin. No call-provider variables are needed:
+Select **Off** in Admin. No call-provider variables are needed
 
-```dotenv
-# No CALL_PROVIDER_* variables required.
-```
 
 ## Public Jitsi
 
-Select **Public Jitsi** in Admin and set its public HTTPS URL there (for example `https://meet.jit.si`). No Jitsi secret is required for public Jitsi:
+Select **Public Jitsi** in Admin and set its public HTTPS URL there (for example `https://meet.jit.si`). No Jitsi secret is required for public Jitsi.
 
-```dotenv
-# No CALL_PROVIDER_* variables required for public Jitsi.
-```
-
-Use a trusted public Jitsi service and review its privacy and service terms.
+Use a trusted public Jitsi service and review its privacy and service terms. It ist generally not intended to use this mode in production as the call is limited to 5 minutes.
 
 ## Self-hosted Jitsi
 
