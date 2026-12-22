@@ -1,60 +1,74 @@
-## Requirements
+# Installation and Quickstart
 
-- Python 3.10 or newer
-- FFmpeg and `ffprobe` available on `PATH`
-- FFmpeg with an MP3 encoder such as `libmp3lame`
-- A modern browser with `MediaRecorder`, `getUserMedia`, WebSockets and microphone/camera permissions
+## Recommended: Docker Compose
 
-Check MP3 encoder availability:
+Docker Compose with the public GitHub Container Registry image is the preferred deployment route. The bundled `docker-compose.yml` uses `ghcr.io/floriandvv/openpodcast:latest`; no local build is required. The image includes FFmpeg, runs as the non-root `podcast` user (UID `10001`) and stores mutable state in `/data`.
 
-```bash
-ffmpeg -hide_banner -encoders | grep -i mp3
+Keep `docker-compose.yml` and `.env` together. Use this Compose configuration:
+
+```yaml
+services:
+  openpodcast:
+    image: ghcr.io/floriandvv/openpodcast:latest
+    pull_policy: always
+    container_name: openpodcast
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/data
 ```
 
-## Install Python dependencies
-
-From the project root:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-## Configure the first run
-
-Copy `example.env` to `.env` and set a persistent, writable data directory plus distinct secure initial passwords:
+For a production deployment behind an HTTPS reverse proxy, create this minimal `.env`:
 
 ```dotenv
-DATA_DIR=/srv/open-podcast-data
-DEFAULT_ADMIN_PASSWORD=replace-with-a-strong-admin-password
-DEFAULT_HOST_PASSWORD=replace-with-a-different-host-password
-# SESSION_SECRET=  # optional; generated and persisted in DATA_DIR if omitted
+DATA_DIR=/data
+STUDIO_PRODUCTION=1
+STUDIO_ALLOWED_ORIGINS=https://podcast.example.org
 ```
 
-Keep `DATA_DIR` outside the public application directory where possible. It contains authentication/configuration data, tokens, recordings and generated media. Back it up and preserve it across restarts or container replacements.
+Replace the example origin with the exact public browser-facing origin, including scheme and any non-standard port. Do not add a path, trailing slash or spaces around comma-separated origins. For local-only testing without HTTPS, set `STUDIO_PRODUCTION=0` and do not expose the service publicly.
 
-On first startup, the application creates a persistent `session_secret` unless `SESSION_SECRET` is explicitly set. Existing bcrypt password hashes are stored in `auth.json`; changing the initial password variables later does not update those hashes. Change credentials through the supported Admin workflow.
-
-Never commit `.env`, `session_secret`, `auth.json`, `config.json`, `tokens.db`, private keys, API keys or recordings.
-
-## Start the server
+Create persistent storage and grant it to the image's UID `10001`:
 
 ```bash
-python server.py
+mkdir -p ./data
+sudo chown 10001:10001 ./data
+sudo chmod 700 ./data
 ```
 
-The default listener is port `8000`. Open `http://localhost:8000/` for a local setup. For a network deployment, put the app behind HTTPS and configure the reverse proxy for WebSockets; see \[\[Deployment and Operations\]\].
+Start or update the service from the directory containing the Compose file and `.env`:
 
-On a fresh data directory, each password variable independently falls back to `CHANGEME!` if it is not set. If both are unset, the Admin and Host passwords are therefore identical; login checks Admin first, so that password signs in as Admin. If you copy `example.env`, replace both sample values with different strong passwords **before the first startup**. The first startup hashes the passwords into `auth.json`; changing the environment variables later does not change existing credentials. Use the Admin panel to change passwords after initialization. Never expose an instance while a default or sample password is active.
+```bash
+docker compose pull
+docker compose up -d
+docker compose logs openpodcast
+```
+
+On first startup, Open Podcast creates a random one-time Admin password and prints it to the container log. Sign in as username `admin`, save the password and change it in Admin. The Host account has no password until one is set in Admin. There are no `DEFAULT_ADMIN_PASSWORD` or `DEFAULT_HOST_PASSWORD` variables in this release.
+
+The application generates `session_secret` in `/data` if `SESSION_SECRET` is not set. Persist and back up the full data directory. Do not rotate or regenerate the secret on container restarts; it protects sessions and encrypted authentication data.
+
+## Requirements
+
+- Docker Engine and Docker Compose v2 for the recommended setup
+- For local Python: Python 3.10 or newer
+- FFmpeg and `ffprobe`; the Docker image installs FFmpeg
+- A current browser supporting `MediaRecorder`, `getUserMedia` and WebSockets
+
+## Alternative: local Python
+
+From the repository root, create and activate a virtual environment, install the dependencies from `requirements.txt`, and run `python server.py`. The default listener is port `8000`. First-run Admin credentials are printed once to the server console.
 
 ## First setup checklist
 
-1. Confirm the Admin and Host passwords are different and secure.
-2. Confirm `DATA_DIR` is persistent and writable.
-3. Configure storage, retention, consent text, recording profiles and upload policy in Admin.
-4. Set up HTTPS before inviting remote guests.
-5. Test a short session, individual track finalization, mixdown and backup/restore.
-6. Configure a live-call provider only if needed. MiroTalk and Jitsi are optional and are not required for recording.
-
+1. Persist and back up `/data`.
+2. Retrieve and change the one-time Admin password; set a Host password in Admin.
+3. Configure rooms, consent text, recording profiles, upload policy and retention.
+4. Configure HTTPS and exact allowed browser origins before inviting remote guests.
+5. Test a short session, individual track finalization, MP3 mixdown and backup restoration.
+6. Configure a live-call provider only if needed. Calls are optional and are not required for recording.
