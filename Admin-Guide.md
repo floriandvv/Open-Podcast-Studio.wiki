@@ -1,52 +1,44 @@
-The Admin panel manages the instance-wide configuration and the recording catalog. Keep recording setup, live-call provider settings and security credentials separate: only public provider URLs belong in the Admin form; provider secrets stay on the server.
+# Admin Guide
 
-## Main administration tasks
+The Admin panel manages instance-wide settings, access, rooms and the recording catalog. Keep public provider addresses separate from API keys, passwords and private keys; secrets belong on the server.
 
-### Rooms, guest links and access
+## Roles and sign-in
 
-Create and manage rooms, issue guest invitation tokens, and set guest-facing options such as locale and branding preset. Share invitation links only with the intended guests. Roles are separated:
+- **Admin:** instance configuration, diagnostics, exports and Host studio.
+- **Host:** room entry and Host studio without Admin access.
+- **Guest:** token-based access to the recorder and, when enabled, the live call.
 
-- **Admin:** configuration, diagnostics, exports and Host studio
-- **Host:** room entry and Host studio, without Admin access
-- **Guest:** token-based recorder and optional live call
+Depending on the configured authentication mode, sign-in can use local credentials or an OIDC provider. Protect the Admin account and review identity-provider group/role mapping before enabling external access.
 
-### Recording profiles
+For a working Authelia configuration, see [OIDC with Authelia](https://github.com/floriandvv/Open-Podcast-Studio/wiki/OIDC-Authelia-Example). Keep local sign-in enabled until an OIDC Admin login has been tested.
 
-Create/select profiles for audio quality, sample rate, channels, bitrates, chunk length, maximum duration, video codec and video dimensions. Audio-only recording is supported. Video dimensions describe the requested recording canvas; the browser and camera determine the actual camera input mode.
+## Rooms and guest links
 
-Review profile limits and test the complete output pipeline on the browsers and devices used by guests. FFmpeg and available codecs affect server-side finalization.
+Create or select a room, issue guest invitation tokens and configure guest-facing consent, locale and branding options. Share invitation links only with their intended recipients. Revoke links that are no longer needed.
 
-### Upload policy
+## Recording profiles and upload policy
 
-The Admin upload controls are independent of the call provider. Choose whether uploads are paused, rate-limited or unlimited during a call; configure a rate cap and recovery threshold; and decide whether uploads pause during recording. These controls manage guest uploads, not the live call's media bandwidth.
+Use recording profiles to set audio quality, sample rate, channels, bitrate, chunk size and maximum duration, along with video settings where supported. Test the chosen profile on the browsers and devices guests will use; browser capture capabilities and FFmpeg codecs affect the final output.
 
-### Live-call provider
+Upload controls are independent of the call provider. They can govern upload pausing or rate limits during calls/recording; they do not limit the provider's live-call media bandwidth.
 
-In the live-call settings, choose among disabled, public Jitsi, self-hosted Jitsi, JaaS and MiroTalk SFU. Configure the provider's public HTTPS origin or App ID as applicable. Do not put API keys, passwords or private keys in the URL field. See [[Live Calls: MiroTalk and Jitsi]].
+## Session history and exports
 
-For JaaS, the Admin panel separates provider configuration from operational usage information. Usage/status reporting depends on the configured provider or webhook data being available.
+The session catalog groups a recording session and its guest tracks, with lifecycle and finalization status. Hosts can preview session MP3 mixdowns. Admin exports can include individual WAV tracks and session or room archives, subject to role checks and successful finalization.
 
-### Recording history and exports
+Review status and diagnostics before treating an incomplete session as ready to publish.
 
-The session catalog groups recordings by session and guest track. Use status filters and diagnostics to distinguish active, finalized, incomplete, archived or otherwise unavailable outputs. Hosts can preview session MP3 mixdowns. Admin exports include individual guest WAV tracks and ZIP exports, according to the application's role checks.
+## Diagnostics, cleanup and branding
 
-The available output depends on the configured profile and whether finalization completed successfully. Review quality/status information before treating a session as complete.
+Use health indicators and diagnostics to review storage, session state, guest logs, upload/finalization issues and clipping events. Configure retention only after confirming the backup policy. Cleanup can permanently remove data when its retention period expires; archived rooms follow the application's exclusion rules.
 
-### Diagnostics and lifecycle
-
-Use the dashboard and diagnostics to review storage/health indicators, session state, guest logs and clipping events. Cleanup and retention settings can remove old recordings and diagnostic data; archived rooms are excluded from automatic deletion according to the configured lifecycle rules. Confirm backup and retention policy before enabling cleanup.
-
-### Branding and localization
-
-Configure the global theme, colors, logo/favicon assets and the German/English interface. Rooms may use a guest-facing branding preset and locale without changing the global Admin/Host theme. Review both consent-language versions whenever consent text changes.
+Global branding and locale settings can be combined with room-level guest branding and locale. Review both language versions of consent text whenever it changes.
 
 ## Safe change procedure
 
-Before changing provider, profile or storage settings:
-
 1. Stop active recordings and end active calls.
-2. Save the configuration and confirm the status in Admin.
-3. Reload already-open guest pages if provider or embedding/security settings changed.
-4. Run a short test call and recording before a production session.
+2. Save the settings and verify the resulting status in Admin.
+3. Reload already-open guest pages after provider or embedding/security changes.
+4. Run a short test call and recording before production use.
 
-Do not rotate or delete persistent secrets casually; changing the session-signing secret invalidates existing sessions.
+Do not casually rotate or delete persistent secrets. Replacing the session-signing secret invalidates existing sessions.
