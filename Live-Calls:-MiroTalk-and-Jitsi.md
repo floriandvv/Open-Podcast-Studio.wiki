@@ -1,47 +1,84 @@
-Live calls are optional and separate from Open Podcast's browser recording/upload pipeline. The host does not join the call. Guests join the selected provider in an embedded call view; changing call mode does not create or stop a recording.
+# Live Calls: MiroTalk and Jitsi
 
-## Provider selection
+Live calls are optional and separate from Open Podcast's browser recording/upload pipeline. The Host controls call mode but does not join the guest call. Call audio/video is processed by the selected provider; it does not replace the separate guest recording tracks.
 
-In Admin, open the live-call provider settings and choose one of the available modes: off, public Jitsi, self-hosted Jitsi, JaaS or MiroTalk SFU. Finish active calls and recordings before changing saved provider settings. Reload guest pages after changing provider or embedding/security configuration.
+## How to read the examples
 
-The Host call control cycles through off, audio and audio-plus-video. Audio mode does not request camera access for the embedded call. Guests may still use the provider's own mute/leave controls.
+Select the provider in Admin. The `.env` examples below provide server-side credentials or integration settings; they do not select the provider mode. Do not combine examples. Start with the common Docker `.env` from [Installation and Quickstart](https://github.com/floriandvv/Open-Podcast-Studio/wiki/Installation-and-Quickstart), then add only the variables for the selected provider.
+
+The Host's call modes `off`, `audio` and `video` are runtime controls and are not `.env` settings. When the provider is disabled in Admin, the Host call control is hidden.
+
+Provider-specific variables are loaded from `.env` by Compose. After changing provider settings in `.env`, apply them by recreating the service with `docker compose up -d`.
+
+## Off
+
+Select **Off** in Admin. No call-provider variables are needed:
+
+```dotenv
+# No CALL_PROVIDER_* variables required.
+```
+
+## Public Jitsi
+
+Select **Public Jitsi** in Admin and set its public HTTPS URL there (for example `https://meet.jit.si`). No Jitsi secret is required for public Jitsi:
+
+```dotenv
+# No CALL_PROVIDER_* variables required for public Jitsi.
+```
+
+Use a trusted public Jitsi service and review its privacy and service terms.
+
+## Self-hosted Jitsi
+
+Select **Self-hosted Jitsi** in Admin. Set the same HTTPS origin in Admin and in `CALL_PROVIDER_URL`. The lifecycle endpoint and shared control key are required for this integration to be considered ready. Use secrets of at least 32 characters and keep the endpoint free of embedded credentials.
+
+```dotenv
+CALL_PROVIDER_URL=https://meet.example.org
+CALL_PROVIDER_APP_ID=openpodcast
+CALL_PROVIDER_APP_SECRET=replace-with-a-long-random-jwt-secret
+CALL_PROVIDER_CONTROL_URL=https://lifecycle.example.org/api/calls/close
+CALL_PROVIDER_CONTROL_KEY=replace-with-a-different-long-random-key
+```
+
+Configure the Jitsi JWT issuer/secret to match the server settings. `CALL_PROVIDER_CONTROL_URL` must be HTTPS and point to the deployed lifecycle handler. The supplied Prosody/MUC lifecycle module is optional and must be configured on the Jitsi server; remote closure is not verified merely because the Host stopped the call.
+
+## JaaS / 8x8
+
+Select **JaaS** in Admin and enter the JaaS App ID. The App ID must match the prefix of `CALL_PROVIDER_KEY_ID`. Mount the private key into the container as a read-only secret file and ensure UID `10001` can read it.
+
+```dotenv
+CALL_PROVIDER_APP_ID=vpaas-magic-cookie-exampleapp
+CALL_PROVIDER_KEY_ID=vpaas-magic-cookie-exampleapp/replace-with-key-id
+CALL_PROVIDER_PRIVATE_KEY_FILE=/run/secrets/jaas-private-key.pem
+CALL_PROVIDER_TOKEN_TTL_SECONDS=120
+```
+
+Use either `CALL_PROVIDER_PRIVATE_KEY_FILE` or `CALL_PROVIDER_PRIVATE_KEY`, never both. The private key remains on the server. Token lifetime must be between 30 and 300 seconds; `120` is the default. Do not add the optional usage API variables unless you have a provider-confirmed HTTPS endpoint and matching response-field paths.
 
 ## MiroTalk SFU
 
-MiroTalk is supported alongside the existing Jitsi options; it does not replace them. The Admin panel stores the MiroTalk HTTPS origin (for example `https://meet.example.org`, without a path). Use an HTTPS SFU and configure its embedding/origin restrictions to allow the Open Podcast site origin.
-
-Without REST credentials, Open Podcast creates a direct `/join` URL and the first guest can open/create the selected MiroTalk room. MiroTalk API credentials are optional and belong only in the Open Podcast server environment:
+Select **MiroTalk SFU** in Admin and set its HTTPS origin. Without REST credentials, direct guest join works and no provider-specific `.env` variables are required:
 
 ```dotenv
-MIROTALK_URL=https://meet.example.org
-MIROTALK_API_KEY=server-side-api-key
+# Direct join only: no CALL_PROVIDER_* variables required.
 ```
 
-`MIROTALK_URL` must match the origin saved in Admin. If MiroTalk requires its own user authentication or host protection, configure both of these server-side as well:
+For the optional MiroTalk REST integration, `CALL_PROVIDER_URL` must exactly match the origin saved in Admin:
 
 ```dotenv
-MIROTALK_USERNAME=configured-mirotalk-user
-MIROTALK_PASSWORD=configured-mirotalk-password
+CALL_PROVIDER_URL=https://meet.example.org
+CALL_PROVIDER_API_KEY=replace-with-the-server-side-api-key
 ```
 
-Restart Open Podcast after changing environment variables. Never place these credentials in client JavaScript, a public URL, screenshots or version control. When the REST API is configured, the server validates the provider's join response and can request remote room closure. Without REST credentials, guests disconnect locally; do not describe that as verified remote room destruction.
+If the MiroTalk deployment also requires its own username/password, add both:
 
-### Optional minimal MiroTalk interface
+```dotenv
+CALL_PROVIDER_USERNAME=replace-with-mirotalk-user
+CALL_PROVIDER_PASSWORD=replace-with-mirotalk-password
+```
 
-The supplied `mirotalk-podcast-config.js` is an optional MiroTalk SFU configuration profile. Apply it only to a dedicated SFU instance: it changes controls for all rooms on that instance. It hides unrelated features such as chat, whiteboard, screen sharing and recording controls while retaining the call and device controls.
-
-Follow MiroTalk's current SFU integration documentation and verify the config schema against the installed SFU version before applying it. A restricted UI is not an authorization boundary; enforce access on the SFU itself.
-
-## Jitsi and JaaS
-
-Existing Jitsi options remain available:
-
-- **Public Jitsi:** configure the provider URL in Admin or through the deployment environment.
-- **Self-hosted Jitsi:** configure the domain, JWT signing secret and authenticated lifecycle callback on the server. Install the supplied Prosody/MUC lifecycle module according to the deployment guide if verified remote room closure is required.
-- **JaaS / 8x8:** select JaaS in Admin and enter the public App ID. Keep the API key ID and RSA private key on the server; use a protected key file where possible. Configure token lifetime and restart after environment changes.
-
-For exact Jitsi/JaaS variable names, see `example.env` and the project's deployment configuration. Do not reuse Jitsi credentials for MiroTalk or expose any provider secret to guests.
+Keep these credentials only in the server's environment file or secret store. With REST credentials, the server can validate join responses and request remote room closure. Without them, guests disconnect locally; do not claim verified remote room destruction.
 
 ## Privacy and operations
 
-The live-call provider processes call media independently. Review the provider's privacy terms, hosting region, access controls and retention behavior. Open Podcast's separate guest-track recordings are uploaded to the configured Open Podcast server and follow its own consent and retention settings.
+The provider processes call media independently. Review its privacy terms, hosting region, access controls and retention behavior. Open Podcast guest-track recordings are uploaded to the configured Open Podcast server and follow its own consent and retention settings. End active calls and stop recordings before changing saved provider settings; reload already-open guest pages after provider or embedding/security changes.
