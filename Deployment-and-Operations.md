@@ -22,7 +22,6 @@ The proxy should forward WebSocket upgrade headers, allow request bodies large e
 
 For production deployments, configure `STUDIO_PRODUCTION=1` and set `STUDIO_ALLOWED_ORIGINS` to the exact browser-facing origins, including scheme and any non-standard port. An origin contains no path and no trailing slash. Configure the reverse proxy so the application receives the correct HTTPS/WSS context.
 
-An origin allowlist complements authentication and HTTPS; it does not replace them. Use the minimal `.env` examples in [Installation and Quickstart](https://github.com/floriandvv/Open-Podcast-Studio/wiki/Installation-and-Quickstart) and the provider-specific examples in [Live Calls: MiroTalk and Jitsi](https://github.com/floriandvv/Open-Podcast-Studio/wiki/Live-Calls:-MiroTalk-and-Jitsi).
 
 ## Security checklist
 
@@ -38,7 +37,6 @@ An origin allowlist complements authentication and HTTPS; it does not replace th
 
 Review Admin retention settings before enabling automatic deletion. A zero value disables the corresponding cleanup policy where supported. Keep an independent backup for any files that must outlive the configured retention period. Archived-room behavior follows the lifecycle rules in the application.
 
-Version 1.0.3 and later correct guest-log cleanup to operate on the database where guest logs are stored. Use a current release before relying on automatic log cleanup.
 
 ## Known limitations
 
