@@ -1,83 +1,49 @@
-## Persistent data
+# Deployment and Operations
 
-Set `DATA_DIR` to a writable persistent location outside the public application directory where possible. It contains the session secret, authentication/configuration data, SQLite database, uploads, recordings, mixdowns and managed branding assets. Back up the full data directory and test restoration.
+## Preferred deployment: Docker Compose
 
-Typical runtime items include:
+Use the repository `docker-compose.yml` with the public image `ghcr.io/floriandvv/openpodcast:latest`. Compose pulls the published image, runs it as the unprivileged `podcast` user (UID `10001`) and persists state at `/data`. Ensure the host directory is writable by UID `10001`. The first-start Admin password is printed to the service logs. See [Installation and Quickstart](https://github.com/floriandvv/Open-Podcast-Studio/wiki/Installation-and-Quickstart) for the minimal `.env`, volume permissions and startup commands. The `latest` tag is mutable; use an explicit tag or digest when reproducibility is required.
 
-- `session_secret`, `auth.json`, `config.json`
-- `tokens.db`
-- `uploads/` for chunks and finalized tracks
-- `mixdowns/` and `branding/`
+## Persistent data and backups
 
-Keep runtime data, `.env`, provider credentials and private keys out of version control and web-served directories. Preserve `session_secret` across restarts; replacing it invalidates existing sessions.
+Set `DATA_DIR` to a writable persistent location outside the public application directory where possible. It contains authentication/configuration data, session secrets, databases, uploads and generated media. Preserve it across restarts and container replacements. Back up the full data directory and test restoration.
+
+Runtime data includes files such as `session_secret`, `auth.json`, `config.json`, `tokens.db`, `studio.sqlite3`, `uploads/`, `mixdowns/` and managed branding assets. Guest diagnostic logs are stored in `tokens.db`; include that database in backups and use the application's retention controls rather than deleting database rows manually.
+
+Keep `.env`, credentials, private keys, runtime data and backups out of version control and web-served directories. Replacing `session_secret` invalidates existing sessions.
 
 ## HTTPS reverse proxy
 
-Use a reverse proxy to terminate TLS and forward both HTTP and WebSocket traffic. The application listens on port `8000` by default. Set adequate body-size and request timeouts for large media uploads, disable proxy buffering for streaming where appropriate, and restrict direct access to the application port.
+Terminate TLS at a reverse proxy and forward HTTP and WebSocket traffic to the application. The app listens on port `8000` by default. Keep the application port private.
 
-Example Nginx essentials:
+The proxy should forward WebSocket upgrade headers, allow request bodies large enough for recording chunks, use suitable read/send timeouts and redirect HTTP to HTTPS. HTTPS is generally required for remote browser microphone and camera access.
 
-```nginx
-server {
-    listen 443 ssl http2;
-    server_name podcast.example.com;
+## Origin and production settings
 
-    client_max_body_size 2G;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
+For production deployments, configure `STUDIO_PRODUCTION=1` and set `STUDIO_ALLOWED_ORIGINS` to the exact browser-facing origins, including scheme and any non-standard port. An origin contains no path and no trailing slash. Configure the reverse proxy so the application receives the correct HTTPS/WSS context.
 
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_buffering off;
-    }
-}
-```
-
-Configure certificate paths and HTTP-to-HTTPS redirection for your environment. Validate the proxy configuration before reloading it.
+An origin allowlist complements authentication and HTTPS; it does not replace them. Use the minimal `.env` examples in [Installation and Quickstart](https://github.com/floriandvv/Open-Podcast-Studio/wiki/Installation-and-Quickstart) and the provider-specific examples in [Live Calls: MiroTalk and Jitsi](https://github.com/floriandvv/Open-Podcast-Studio/wiki/Live-Calls:-MiroTalk-and-Jitsi).
 
 ## Security checklist
 
-- Replace all development/default passwords before external access.
+- Replace all sample/default passwords before external access.
 - Use HTTPS, a restrictive firewall and a dedicated application origin.
 - Protect `.env`, session secrets, provider keys and data backups.
-- Keep MiroTalk/Jitsi credentials on the server, never in browser code.
-- Restrict guest links to intended recipients and review retention/consent text.
-- Monitor free disk space, failed uploads, incomplete sessions and backups.
-- Update the application and providers; test browser, codec and FFmpeg compatibility.
-
-Admin/Host sessions use signed cookies and passwords are stored as bcrypt hashes. Guest access uses token links. Role checks protect recording downloads and exports.
-
-## Application origin and production mode
-
-`STUDIO_PRODUCTION` is enabled only when its value is exactly `1`.
-
-- **`STUDIO_PRODUCTION=0`:** The middleware does not require HTTPS/WSS. If `STUDIO_ALLOWED_ORIGINS` is set, it still rejects requests whose `Origin` header is not on that list. If the list is empty, it falls back to the request's scheme and `Host`, which allows same-origin requests and rejects a different browser origin when one is sent.
-- **`STUDIO_PRODUCTION=1`:** Every HTTP/WebSocket request must reach the app as HTTPS/WSS. A non-HTTPS request is rejected with `426`. A non-empty `STUDIO_ALLOWED_ORIGINS` is also mandatory; with an empty list, requests are denied (`503` after earlier checks, or `403` if an `Origin` already mismatches). Requests with an `Origin` outside the configured list are rejected with `403` (WebSockets are closed).
-
-Set `STUDIO_ALLOWED_ORIGINS` to the exact browser-facing origins, separated by commas, for example:
-
-```dotenv
-STUDIO_PRODUCTION=1
-STUDIO_ALLOWED_ORIGINS=https://podcast.example.org,https://studio.example.org:8443
-```
-
-An origin is only scheme, hostname and optional port: no path, and no trailing slash. Match the URL guests actually use, including a non-standard port. Do not add spaces around commas; the current parser compares entries literally. In mode `0`, a configured allowlist is still enforced; setting `0` does **not** turn off origin checking. This middleware guard complements authentication and HTTPS deployment; it does not replace them.
+- Keep provider credentials server-side.
+- Limit invitation links to intended recipients; review consent and retention settings.
+- Monitor disk space, failed uploads, incomplete sessions and backup jobs.
+- Test browser, FFmpeg and codec compatibility after application or provider upgrades.
 
 ## Storage, retention and cleanup
 
-The Admin panel controls cleanup/retention settings for recordings and diagnostic data. Review the policy before enabling automatic deletion. Archived rooms are excluded from automatic deletion under the lifecycle rules described by the application. Keep independent backups if files must be retained longer than the configured period.
+Review Admin retention settings before enabling automatic deletion. A zero value disables the corresponding cleanup policy where supported. Keep an independent backup for any files that must outlive the configured retention period. Archived-room behavior follows the lifecycle rules in the application.
+
+Version 1.0.3 and later correct guest-log cleanup to operate on the database where guest logs are stored. Use a current release before relying on automatic log cleanup.
 
 ## Known limitations
 
 - Some live room state is in memory and does not survive a server restart.
 - Browser permissions, camera modes, codecs and device-change behavior vary.
-- FFmpeg and its installed codecs determine whether media finalization succeeds.
-- Live-call behavior and remote room closure depend on the selected provider and its configuration.
-- Additional Host instances may be read-only while another Host holds control.
-
+- FFmpeg and installed codecs determine whether media finalization succeeds.
+- Live-call behavior and remote room closure depend on provider configuration.
+- An additional Host instance can be read-only while another Host holds room control.
