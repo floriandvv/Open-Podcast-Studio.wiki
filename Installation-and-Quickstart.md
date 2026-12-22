@@ -53,6 +53,21 @@ On first startup, Open Podcast creates a random one-time Admin password and prin
 
 The application generates `session_secret` in `/data` if `SESSION_SECRET` is not set. Persist and back up the full data directory. Do not rotate or regenerate the secret on container restarts; it protects sessions and encrypted authentication data.
 
+## Traefik reverse-proxy example
+
+If Traefik routes to the OpenPodcast container through Docker, add these labels to the OpenPodcast service in `docker-compose.yml`. Replace `podcast.XXX.de` with the public hostname. The certificate resolver name `le` must match the resolver configured in Traefik.
+
+```yaml
+labels:
+  - "traefik.enable=true"
+  - "traefik.http.routers.openpodcast.rule=Host(`podcast.XXX.de`)"
+  - "traefik.http.routers.openpodcast.entrypoints=websecure"
+  - "traefik.http.routers.openpodcast.tls=true"
+  - "traefik.http.routers.openpodcast.tls.certresolver=le"
+```
+
+Ensure Traefik and OpenPodcast share a Docker network. Configure `FORWARDED_ALLOW_IPS` in OpenPodcast to trust the actual Traefik peer IP or the trusted Docker network CIDR; see [Deployment and Operations](https://github.com/floriandvv/Open-Podcast-Studio/wiki/Deployment-and-Operations) for the forwarded-header guidance.
+
 ## Requirements
 
 - Docker Engine and Docker Compose v2 for the recommended setup
