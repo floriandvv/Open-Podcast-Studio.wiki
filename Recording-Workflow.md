@@ -1,39 +1,35 @@
+# Recording Workflow
+
 ## Before the session
 
-1. Sign in as Host or Admin and open/create the room.
-2. Create guest invitation links and send each link privately.
-3. Check the selected recording profile, consent text, retention settings and available storage.
-4. If using a live call, select a provider and configure it first; see \[\[Live Calls: MiroTalk and Jitsi\]\].
+1. Sign in as Host or Admin and open or create the room.
+2. Create guest invitation links and send each privately.
+3. Confirm the recording profile, consent text, retention policy and available storage.
+4. If using a live call, configure the provider first. See [Live Calls: MiroTalk and Jitsi](https://github.com/floriandvv/Open-Podcast-Studio/wiki/Live-Calls:-MiroTalk-and-Jitsi).
 
 ## Guest setup
 
-Guests open their token link, review and accept the configured consent text, enter a display name and grant the requested browser permissions. They select a microphone and, for video sessions, a camera. The application verifies the active media track and can report device loss or switching problems.
+Guests open their invitation link, review the configured consent text, enter a display name and grant the requested browser permissions. They select a microphone and, for video sessions, a camera. Check the active device and levels before recording.
 
-The Host lobby can show guests before they finish joining. Where readiness confirmation is enabled, wait for the required guests before starting.
+The Host lobby can show guests while they are joining. Wait for required guests to be ready before starting.
 
 ## Start, mark and stop
 
-The Host controls the recording centrally. Guests record in their browsers and send chunks to the server. Each guest's recording remains a separate track; a live-call provider is not used as the recording source.
+The Host controls recording centrally. Guests capture their own tracks in the browser and upload chunks to the Open Podcast server. Each guest remains a separate track; a live-call provider is not the recording source.
 
-During a session, Hosts can add markers such as `ad`, `cut_in` and `cut_out`, add notes, and monitor audio levels and clipping indicators. The video portrait/rotation controls affect the preview layout, not the recorded video format.
+During a session, Hosts can add markers such as `ad`, `cut_in` and `cut_out`, add notes and monitor audio levels and clipping indicators. Preview rotation/layout settings do not guarantee a particular recorded camera mode or aspect ratio.
 
-Stop the recording from the Host panel and allow uploads/finalization to finish before closing the session or restarting the server.
+Stop recording from the Host panel and allow uploads and finalization to finish before closing the session or restarting the server.
 
 ## Outputs
 
-Depending on profile and session type, finalized outputs can include:
+Depending on the profile and session type, finalized outputs can include a separate WAV for each guest audio track, a session MP3 mixdown, optional video output, session metadata, markers and quality/finalization diagnostics.
 
-- A separate WAV file for each guest's audio track
-- A session MP3 mixdown for preview/listening
-- An optional video file for video sessions
-- Session metadata, markers, quality information and diagnostic events
-
-The session catalog shows lifecycle and finalization state. A session with missing chunks, an interrupted client or failed processing may be incomplete; check its status and diagnostics before export or publication.
+Check the session catalog before export. Missing chunks, a disconnected client or failed processing can leave a session incomplete.
 
 ## Troubleshooting checklist
 
-- **No microphone/camera:** confirm browser permission and selected device; reload after device changes if needed.
-- **Uploads delayed:** check network, disk space and Admin upload policy. A call may intentionally pause or throttle uploads.
-- **No final file:** inspect missing-chunk/finalization state, logs and FFmpeg/codec availability.
-- **Video looks distorted:** camera capture may negotiate a lower/other mode than the output profile. The preview layout does not change the recorded aspect ratio; test the profile and source camera together.
-
+- **No microphone/camera:** check browser permission and the selected device; reconnect or reload after device changes if needed.
+- **Uploads delayed:** check network, free disk space and Admin upload policy. Upload throttling may be intentional.
+- **No final file:** inspect chunk/finalization state and server logs; confirm FFmpeg and required codecs are installed.
+- **Unexpected video framing:** camera capture may negotiate a different mode from the requested output profile. Test source camera and profile together.
