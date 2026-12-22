@@ -60,7 +60,7 @@ If Traefik routes to the OpenPodcast container through Docker, add these labels 
 ```yaml
 labels:
   - "traefik.enable=true"
-  - "traefik.http.routers.openpodcast.rule=Host(`podcast.XXX.de`)"
+  - "traefik.http.routers.openpodcast.rule=Host(`podcast.example.org`)"
   - "traefik.http.routers.openpodcast.entrypoints=websecure"
   - "traefik.http.routers.openpodcast.tls=true"
   - "traefik.http.routers.openpodcast.tls.certresolver=le"
